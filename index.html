@@ -1,0 +1,1554 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Евгений Онегин — Интерактивное чтение и изучение английского</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Cormorant Garamond, Lora и Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,400;1,600&family=Inter:wght@400;500;600;700&family=Lora:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            paper: '#FAF6EE',
+            paperDark: '#F2ECE1',
+            paperCard: '#FFFDF9',
+            ink: '#231F1D',
+            inkMuted: '#5E564E',
+            burgundy: '#7A232C',
+            burgundyHover: '#5E1920',
+            gold: '#B08D57',
+            goldLight: '#E8DEC8',
+            borderWarm: '#E4DAC8'
+          },
+          fontFamily: {
+            serifTitle: ['"Cormorant Garamond"', 'Georgia', 'serif'],
+            serifPoem: ['"Lora"', 'Georgia', 'serif'],
+            sans: ['"Inter"', 'system-ui', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Плавные переходы и кастомная полоса прокрутки */
+    body {
+      background-color: #FAF6EE;
+      color: #231F1D;
+      font-family: 'Inter', sans-serif;
+      background-image: radial-gradient(#E5DCCB 0.75px, transparent 0.75px);
+      background-size: 24px 24px;
+    }
+
+    /* Логика отображения перевода при наведении / клике */
+    .line-card .translation-box {
+      opacity: 0;
+      transform: translateY(4px);
+      visibility: hidden;
+      transition: opacity 0.22s ease, transform 0.22s ease, visibility 0.22s ease;
+    }
+
+    /* На мобильных устройствах в скрытом состоянии убираем высоту, чтобы не было пустот */
+    @media (max-width: 767px) {
+      .line-card:not(.is-pinned):not(.force-show) .translation-box {
+        display: none;
+      }
+      .line-card.is-pinned .translation-box,
+      .line-card.force-show .translation-box {
+        display: flex;
+        opacity: 1;
+        transform: translateY(0);
+        visibility: visible;
+      }
+    }
+
+    /* На десктопе показываем перевод при hover на строку, при закреплении (is-pinned) или в режиме "Показать все" (force-show) */
+    @media (min-width: 768px) {
+      .mode-interactive .line-card:hover .translation-box,
+      .mode-interactive .line-card.is-pinned .translation-box,
+      .mode-show-all .line-card .translation-box {
+        opacity: 1;
+        transform: translateY(0);
+        visibility: visible;
+      }
+    }
+
+    .line-card.is-pinned {
+      background-color: #FFFDF9;
+      border-color: #B08D57;
+      box-shadow: 0 4px 14px -2px rgba(122, 35, 44, 0.08);
+    }
+
+    .en-word {
+      cursor: pointer;
+      border-radius: 4px;
+      padding: 1px 3px;
+      margin: 0 -1px;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+    .en-word:hover {
+      background-color: #E8DEC8;
+      color: #7A232C;
+    }
+
+    /* Стилизация скроллбара */
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #F2ECE1;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #C9BBA4;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #B08D57;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-goldLight selection:text-burgundy">
+
+  <!-- ВЕРХНЯЯ ПАНЕЛЬ НАВИГАЦИИ -->
+  <header class="sticky top-0 z-30 bg-paperCard/95 backdrop-blur-md border-b border-borderWarm shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Логотип и название -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-burgundy text-paperCard flex items-center justify-center font-serifTitle text-2xl font-bold shadow-sm">
+          ЕО
+        </div>
+        <div>
+          <h1 class="font-serifTitle text-xl sm:text-2xl font-bold text-ink leading-tight tracking-wide">
+            Евгений Онегин <span class="text-burgundy font-normal italic text-lg sm:text-xl">· Literal English</span>
+          </h1>
+          <p class="text-xs text-inkMuted hidden sm:block">
+            А. С. Пушкин · Построчный точный перевод без рифмы для изучения английского языка
+          </p>
+        </div>
+      </div>
+
+      <!-- Кнопки управления режимами и инструментами -->
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Переключатель видимости перевода -->
+        <div class="inline-flex rounded-xl bg-paperDark p-1 border border-borderWarm text-xs sm:text-sm" role="group">
+          <button id="btn-mode-interactive" onclick="setDisplayMode('interactive')"
+            class="px-3 py-1.5 rounded-lg font-medium transition-all bg-burgundy text-white shadow-sm">
+            Наведение / клик
+          </button>
+          <button id="btn-mode-showall" onclick="setDisplayMode('show-all')"
+            class="px-3 py-1.5 rounded-lg font-medium text-inkMuted hover:text-ink transition-all">
+            Показать всё
+          </button>
+        </div>
+
+        <!-- Кнопка режима самопроверки (Quiz) -->
+        <button onclick="openQuizModal()"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-paperCard hover:bg-goldLight/60 text-ink border border-borderWarm text-xs sm:text-sm font-medium transition-all shadow-sm">
+          <svg class="w-4 h-4 text-burgundy" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+          </svg>
+          <span>Тест по главе</span>
+        </button>
+
+        <!-- Кнопка личного словаря -->
+        <button onclick="toggleVocabDrawer(true)"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-burgundy hover:bg-burgundyHover text-white text-xs sm:text-sm font-medium transition-all shadow-sm">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+          </svg>
+          <span>Словарь</span>
+          <span id="vocab-count-badge" class="ml-0.5 px-1.5 py-0.2 rounded-full bg-white/20 text-xs font-semibold">0</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- НАВИГАЦИЯ ПО ГЛАВАМ И ФРАГМЕНТАМ -->
+    <div class="bg-paperDark/70 border-t border-borderWarm">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 overflow-x-auto">
+        <nav id="chapter-nav" class="flex items-center gap-2 min-w-max" aria-label="Разделы романа">
+          <!-- Генерируется через JS -->
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <!-- ОСНОВНОЙ КОНТЕНТ -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+
+    <!-- Информационная плашка-подсказка -->
+    <div class="mb-6 bg-paperCard border border-borderWarm rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm">
+      <div class="flex items-start sm:items-center gap-3 text-sm text-inkMuted">
+        <span class="p-2 rounded-xl bg-goldLight/60 text-burgundy shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </span>
+        <div>
+          <span class="font-semibold text-ink">Как учиться:</span>
+          Наведите курсор на строку (или нажмите кнопку <span class="inline-flex items-center px-1.5 py-0.5 rounded bg-paperDark text-burgundy font-medium text-xs border border-borderWarm">Перевод</span>), чтобы увидеть точный нерифмованный перевод. Клик по строке закрепляет перевод, а клик по любому английскому слову открывает карточку словаря.
+        </div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0 self-end sm:self-center">
+        <button onclick="clearPinnedLines()" class="text-xs px-3 py-1.5 rounded-lg border border-borderWarm bg-paper hover:bg-paperDark text-inkMuted hover:text-ink transition">
+          Сбросить закрепления
+        </button>
+      </div>
+    </div>
+
+    <!-- Заголовок текущего раздела -->
+    <div id="section-header" class="mb-6 text-center max-w-3xl mx-auto">
+      <!-- Генерируется через JS -->
+    </div>
+
+    <!-- Контейнер со строфами и строками -->
+    <div id="poem-container" class="space-y-8 mode-interactive">
+      <!-- Генерируется через JS -->
+    </div>
+
+    <!-- Нижняя навигация между разделами -->
+    <div class="mt-10 pt-6 border-t border-borderWarm flex items-center justify-between gap-4">
+      <button id="prev-section-btn" onclick="navigateSection(-1)"
+        class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-paperCard border border-borderWarm text-sm font-medium text-ink hover:bg-paperDark disabled:opacity-40 disabled:pointer-events-none transition shadow-sm">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+        </svg>
+        <span>Предыдущий фрагмент</span>
+      </button>
+
+      <span id="section-counter" class="text-xs sm:text-sm text-inkMuted font-medium"></span>
+
+      <button id="next-section-btn" onclick="navigateSection(1)"
+        class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-burgundy text-white text-sm font-medium hover:bg-burgundyHover disabled:opacity-40 disabled:pointer-events-none transition shadow-sm">
+        <span>Следующий фрагмент</span>
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+        </svg>
+      </button>
+    </div>
+  </main>
+
+  <!-- ВСПЛЫВАЮЩЕЕ ОКНО КАРТОЧКИ СЛОВА (WORD INSPECTOR POPOVER / MODAL) -->
+  <div id="word-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-ink/40 backdrop-blur-xs p-4" onclick="closeWordModal(event)">
+    <div class="bg-paperCard border border-borderWarm rounded-2xl max-w-md w-full p-6 shadow-2xl transform transition-all" onclick="event.stopPropagation()">
+      <div class="flex items-start justify-between gap-3 mb-3">
+        <div>
+          <span class="text-xs uppercase tracking-wider font-semibold text-gold">Английская лексика</span>
+          <h3 id="wm-word" class="text-2xl font-bold text-burgundy mt-0.5">word</h3>
+          <p id="wm-pos" class="text-xs text-inkMuted italic mt-0.5">part of speech · transcription</p>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button onclick="speakCurrentWord()" title="Прослушать произношение"
+            class="p-2.5 rounded-xl bg-paperDark hover:bg-goldLight text-burgundy transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+            </svg>
+          </button>
+          <button onclick="closeWordModal()" class="p-2 rounded-xl text-inkMuted hover:text-ink hover:bg-paperDark transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="bg-paper rounded-xl p-3.5 border border-borderWarm mb-4 space-y-2">
+        <div>
+          <span class="text-xs font-medium text-inkMuted">Значение в контексте строки:</span>
+          <p id="wm-meaning" class="text-base font-semibold text-ink mt-0.5">—</p>
+        </div>
+        <div class="pt-2 border-t border-borderWarm/70">
+          <span class="text-xs font-medium text-inkMuted">Строка из романа:</span>
+          <p id="wm-context-en" class="text-sm text-ink italic mt-0.5">«...»</p>
+          <p id="wm-context-ru" class="text-xs text-inkMuted mt-0.5">«...»</p>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2">
+        <button onclick="closeWordModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-inkMuted hover:bg-paperDark transition">
+          Закрыть
+        </button>
+        <button id="wm-save-btn" onclick="saveCurrentWordToVocab()"
+          class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-burgundy hover:bg-burgundyHover text-white text-sm font-medium transition shadow-sm">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+          </svg>
+          <span>В мой словарь</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- БОКОВАЯ ПАНЕЛЬ «СЛОВАРЬ ДЛЯ ИЗУЧЕНИЯ» (VOCABULARY DRAWER) -->
+  <div id="vocab-drawer" class="fixed inset-0 z-50 hidden bg-ink/40 backdrop-blur-xs" onclick="toggleVocabDrawer(false)">
+    <div class="absolute right-0 top-0 bottom-0 w-full max-w-md bg-paperCard border-l border-borderWarm shadow-2xl flex flex-col" onclick="event.stopPropagation()">
+      <div class="p-5 border-b border-borderWarm flex items-center justify-between bg-paper">
+        <div>
+          <h2 class="font-serifTitle text-2xl font-bold text-ink">Словарь для изучения</h2>
+          <p class="text-xs text-inkMuted">Сохраненные слова и выражения из «Евгения Онегина»</p>
+        </div>
+        <button onclick="toggleVocabDrawer(false)" class="p-2 rounded-xl text-inkMuted hover:text-ink hover:bg-paperDark transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div id="vocab-list" class="flex-1 overflow-y-auto p-5 space-y-3">
+        <!-- Список слов -->
+      </div>
+
+      <div class="p-4 border-t border-borderWarm bg-paper flex items-center justify-between gap-2">
+        <button onclick="copyVocabToClipboard()" class="px-3.5 py-2 rounded-xl bg-paperCard border border-borderWarm hover:bg-paperDark text-xs font-medium text-ink transition">
+          Скопировать список
+        </button>
+        <button onclick="clearVocabulary()" class="px-3.5 py-2 rounded-xl text-xs font-medium text-burgundy hover:bg-burgundy/10 transition">
+          Очистить словарь
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- МОДАЛЬНОЕ ОКНО САМОПРОВЕРКИ (QUIZ / FLASHCARD) -->
+  <div id="quiz-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-ink/50 backdrop-blur-xs p-4" onclick="closeQuizModal(event)">
+    <div class="bg-paperCard border border-borderWarm rounded-2xl max-w-xl w-full p-6 sm:p-8 shadow-2xl" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-2">
+          <span class="px-2.5 py-1 rounded-lg bg-goldLight text-burgundy text-xs font-bold uppercase tracking-wider">Самопроверка</span>
+          <span id="quiz-progress" class="text-xs text-inkMuted font-medium">Вопрос 1 из 5</span>
+        </div>
+        <button onclick="closeQuizModal()" class="p-1.5 rounded-xl text-inkMuted hover:text-ink hover:bg-paperDark transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div id="quiz-body">
+        <!-- Контент теста -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ВСПЛЫВАЮЩЕЕ УВЕДОМЛЕНИЕ (TOAST) -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 bg-ink text-paperCard px-4 py-3 rounded-xl shadow-lg text-sm font-medium flex items-center gap-2">
+    <span class="w-2 h-2 rounded-full bg-gold"></span>
+    <span id="toast-msg">Сообщение</span>
+  </div>
+
+  <script>
+    // =========================================================================
+    // БАЗА ДАННЫХ ФРАГМЕНТОВ «ЕВГЕНИЯ ОНЕГИНА» С ТОЧНЫМ НЕРИФМОВАННЫМ ПЕРЕВОДОМ
+    // =========================================================================
+    const SECTIONS = [
+      {
+        id: 'intro',
+        shortTitle: 'Вступление',
+        title: 'Посвящение («Не мысля гордый свет забавить...»)',
+        subtitle: 'Вступительное посвящение П. А. Плетнёву · Сравнение оригинальной лексики и точного английского подстрочника',
+        stanzas: [
+          {
+            label: 'Посвящение',
+            lines: [
+              { ru: 'Не мысля гордый свет забавить,', en: 'Not intending to amuse the proud high society,' },
+              { ru: 'Вниманье дружбы возлюбя,', en: 'Having come to love the attention of friendship,' },
+              { ru: 'Хотел бы я тебе представить', en: 'I would like to present to you' },
+              { ru: 'Залог достойнее тебя,', en: 'A pledge more worthy of you,' },
+              { ru: 'Достойнее души прекрасной,', en: 'More worthy of a beautiful soul,' },
+              { ru: 'Святой исполненной мечты,', en: 'Filled with a sacred dream,' },
+              { ru: 'Поэзии живой и ясной,', en: 'Of poetry alive and clear,' },
+              { ru: 'Высоких дум и простоты;', en: 'Of lofty thoughts and simplicity;' },
+              { ru: 'Но так и быть — рукой пристрастной', en: 'Yet so be it — with a partial hand' },
+              { ru: 'Прими собранье пестрых глав,', en: 'Accept this collection of motley chapters,' },
+              { ru: 'Полусмешных, полупечальных,', en: 'Half-funny, half-sad,' },
+              { ru: 'Простонародных, идеальных,', en: 'Common-folk and ideal,' },
+              { ru: 'Небрежный плод моих забав,', en: 'The careless fruit of my amusements,' },
+              { ru: 'Бессонниц, легких вдохновений,', en: 'Of sleepless nights, light inspirations,' },
+              { ru: 'Незрелых и увядших лет,', en: 'Of immature and withered years,' },
+              { ru: 'Ума холодных наблюдений', en: 'Of cold observations of the mind' },
+              { ru: 'И сердца горестных замет.', en: 'And bitter notes of the heart.' }
+            ]
+          }
+        ]
+      },
+      {
+        id: 'ch1',
+        shortTitle: 'Глава 1 (I–V)',
+        title: 'Глава первая · Строфы I–V',
+        subtitle: 'Знакомство с Евгением Онегиным, его воспитанием и выходом в петербургский свет',
+        stanzas: [
+          {
+            label: 'Строфа I',
+            lines: [
+              { ru: '«Мой дядя самых честных правил,', en: '“My uncle is of the most honest principles,' },
+              { ru: 'Когда не в шутку занемог,', en: 'When he fell seriously ill (not as a joke),' },
+              { ru: 'Он уважать себя заставил', en: 'He forced everyone to respect him' },
+              { ru: 'И лучше выдумать не мог.', en: 'And could not have invented anything better.' },
+              { ru: 'Его пример другим наука;', en: 'His example is a lesson to others;' },
+              { ru: 'Но, боже мой, какая скука', en: 'But, my God, what boredom it is' },
+              { ru: 'С больным сидеть и день и ночь,', en: 'To sit with a sick man both day and night,' },
+              { ru: 'Не отходя ни шагу прочь!', en: 'Without stepping a single step away!' },
+              { ru: 'Какое низкое коварство', en: 'What base perfidy it is' },
+              { ru: 'Полуживого забавлять,', en: 'To entertain a half-alive man,' },
+              { ru: 'Ему подушки поправлять,', en: 'To adjust his pillows for him,' },
+              { ru: 'Печально подносить лекарство,', en: 'To sadly bring him medicine,' },
+              { ru: 'Вздыхать и думать про себя:', en: 'To sigh and think to oneself:' },
+              { ru: 'Когда же черт возьмет тебя!»', en: 'When will the devil finally take you!”' }
+            ]
+          },
+          {
+            label: 'Строфа II',
+            lines: [
+              { ru: 'Так думал молодой повеса,', en: 'Thus thought a young rake,' },
+              { ru: 'Летя в пыли на почтовых,', en: 'Flying in the dust on post-horses,' },
+              { ru: 'Всевышней волею Зевеса', en: 'By the supreme will of Zeus' },
+              { ru: 'Наследник всех своих родных. —', en: 'The heir to all his relatives. —' },
+              { ru: 'Друзья Людмилы и Руслана!', en: 'Friends of Lyudmila and Ruslan!' },
+              { ru: 'С героем моего романа', en: 'With the hero of my novel,' },
+              { ru: 'Без предисловий, сей же час', en: 'Without prefaces, at this very moment,' },
+              { ru: 'Позвольте познакомить вас:', en: 'Allow me to acquaint you:' },
+              { ru: 'Онегин, добрый мой приятель,', en: 'Onegin, my good friend,' },
+              { ru: 'Родился на брегах Невы,', en: 'Was born on the banks of the Neva,' },
+              { ru: 'Где, может быть, родились вы', en: 'Where, perhaps, you were born' },
+              { ru: 'Или блистали, мой читатель;', en: 'Or shone in society, my reader;' },
+              { ru: 'Там некогда гулял и я:', en: 'Once upon a time I strolled there too:' },
+              { ru: 'Но вреден север для меня.', en: 'But the north is harmful for me.' }
+            ]
+          },
+          {
+            label: 'Строфа III',
+            lines: [
+              { ru: 'Служив отлично-благородно,', en: 'Having served excellently and nobly,' },
+              { ru: 'Долгами жил его отец,', en: 'His father lived on debts,' },
+              { ru: 'Давал три бала ежегодно', en: 'Gave three balls annually' },
+              { ru: 'И промотался наконец.', en: 'And squandered his fortune at last.' },
+              { ru: 'Судьба Евгения хранила:', en: 'Fate guarded Eugene:' },
+              { ru: 'Сперва Madame за ним ходила,', en: 'At first Madame looked after him,' },
+              { ru: 'Потом Monsieur ее сменил;', en: 'Then Monsieur replaced her;' },
+              { ru: 'Ребенок был резов, но мил.', en: 'The child was frisky, yet endearing.' },
+              { ru: 'Monsieur l’Abbé, француз убогой,', en: 'Monsieur l’Abbé, a poor Frenchman,' },
+              { ru: 'Чтоб не измучилось дитя,', en: 'So that the child would not become exhausted,' },
+              { ru: 'Учил его всему шутя,', en: 'Taught him everything playfully,' },
+              { ru: 'Не докучал моралью строгой,', en: 'Did not bother him with strict morality,' },
+              { ru: 'Слегка за шалости бранил', en: 'Mildly scolded him for pranks' },
+              { ru: 'И в Летний сад гулять водил.', en: 'And took him for walks in the Summer Garden.' }
+            ]
+          },
+          {
+            label: 'Строфа IV',
+            lines: [
+              { ru: 'Когда же юности мятежной', en: 'When the time of rebellious youth' },
+              { ru: 'Пришла Евгению пора,', en: 'Arrived for Eugene,' },
+              { ru: 'Пора надежд и грусти нежной,', en: 'The time of hopes and tender sadness,' },
+              { ru: 'Monsieur прогнали со двора.', en: 'Monsieur was dismissed from the household.' },
+              { ru: 'Вот мой Онегин на свободе;', en: 'Now my Onegin is at liberty;' },
+              { ru: 'Острижен по последней моде;', en: 'Haircut according to the latest fashion;' },
+              { ru: 'Как dandy лондонский одет —', en: 'Dressed like a London dandy —' },
+              { ru: 'И наконец увидел свет.', en: 'And finally saw high society.' },
+              { ru: 'Он по-французски совершенно', en: 'In French he perfectly' },
+              { ru: 'Мог изъясняться и писал;', en: 'Could express himself and wrote;' },
+              { ru: 'Легко мазурку танцевал', en: 'He lightly danced the mazurka' },
+              { ru: 'И кланялся непринужденно;', en: 'And bowed with effortless ease;' },
+              { ru: 'Чего ж вам больше? Свет решил,', en: 'What more do you want? High society decided' },
+              { ru: 'Что он умен и очень мил.', en: 'That he was clever and very charming.' }
+            ]
+          },
+          {
+            label: 'Строфа V',
+            lines: [
+              { ru: 'Мы все учились понемногу', en: 'We all studied little by little' },
+              { ru: 'Чему-нибудь и как-нибудь,', en: 'Something or other and somehow or other,' },
+              { ru: 'Так воспитаньем, слава богу,', en: 'So with education, thank God,' },
+              { ru: 'У нас немудрено блеснуть.', en: 'It is not hard for us to shine.' },
+              { ru: 'Онегин был, по мненью многих', en: 'Onegin was, in the opinion of many' },
+              { ru: '(Судей решительных и строгих),', en: '(Decisive and strict judges),' },
+              { ru: 'Ученый малый, но педант.', en: 'A learned fellow, yet a pedant.' },
+              { ru: 'Имел он счастливый талант', en: 'He possessed a fortunate talent' },
+              { ru: 'Без принужденья в разговоре', en: 'Without constraint in conversation' },
+              { ru: 'Коснуться до всего слегка,', en: 'To touch upon everything lightly,' },
+              { ru: 'С ученым видом знатока', en: 'With the learned air of a connoisseur' },
+              { ru: 'Хранить молчанье в важном споре', en: 'To keep silence in a serious dispute' },
+              { ru: 'И возбуждать улыбку дам', en: 'And to provoke a smile from the ladies' },
+              { ru: 'Огнем нежданных эпиграмм.', en: 'With the fire of unexpected epigrams.' }
+            ]
+          }
+        ]
+      },
+      {
+        id: 'ch2',
+        shortTitle: 'Глава 2 (I, XXIV–XXV)',
+        title: 'Глава вторая · Строфы I, XXIV–XXV',
+        subtitle: 'Деревенский уголок Онегина и первое появление Татьяны Лариной',
+        stanzas: [
+          {
+            label: 'Строфа I',
+            lines: [
+              { ru: 'Деревня, где скучал Евгений,', en: 'The village where Eugene was bored' },
+              { ru: 'Была прелестный уголок;', en: 'Was a charming little corner;' },
+              { ru: 'Там друг невинных наслаждений', en: 'There a friend of innocent pleasures' },
+              { ru: 'Благословить бы небо мог.', en: 'Could have blessed the heavens.' },
+              { ru: 'Господский дом уединенный,', en: 'The secluded manor house,' },
+              { ru: 'Горой от ветров огражденный,', en: 'Shielded from the winds by a hill,' },
+              { ru: 'Стоял над речкою. Вдали', en: 'Stood above a small river. In the distance' },
+              { ru: 'Пред ним пестрели и цвели', en: 'Before it were colorful and blooming' },
+              { ru: 'Луга и нивы золотые,', en: 'Meadows and golden grainfields,' },
+              { ru: 'Мелькали сёлы; здесь и там', en: 'Villages flashed by; here and there' },
+              { ru: 'Стада бродили по лугам,', en: 'Herds wandered across the meadows,' },
+              { ru: 'И сени расширял густые', en: 'And spread its thick canopies' },
+              { ru: 'Огромный, запущенный сад,', en: 'A huge, neglected garden,' },
+              { ru: 'Приют задумчивых дриад.', en: 'A shelter of pensive dryads.' }
+            ]
+          },
+          {
+            label: 'Строфа XXIV',
+            lines: [
+              { ru: 'Ее сестра звалась Татьяна…', en: 'Her sister was called Tatyana…' },
+              { ru: 'Впервые именем таким', en: 'For the first time with such a name' },
+              { ru: 'Страницы нежные романа', en: 'The tender pages of a novel' },
+              { ru: 'Мы своевольно освятим.', en: 'We willfully consecrate.' },
+              { ru: 'И что ж? оно приятно, звучно;', en: 'And so what? It is pleasant and sonorous;' },
+              { ru: 'Но с ним, я знаю, неразлучно', en: 'Yet with it, I know, is inseparable' },
+              { ru: 'Воспоминанье старины', en: 'The memory of olden times' },
+              { ru: 'Иль девичьей! Мы все должны', en: 'Or the maids’ quarters! We all must' },
+              { ru: 'Признаться: вкусу очень мало', en: 'Confess: there is very little taste' },
+              { ru: 'У нас и в наших именах', en: 'In us and in our names' },
+              { ru: '(Не говорим уж о стихах);', en: '(Not to mention in our verses);' },
+              { ru: 'Нам просвещенье не пристало,', en: 'Enlightenment does not suit us,' },
+              { ru: 'И нам досталось от него', en: 'And all we got from it' },
+              { ru: 'Жеманство, — больше ничего.', en: 'Is affectation — nothing more.' }
+            ]
+          },
+          {
+            label: 'Строфа XXV',
+            lines: [
+              { ru: 'Итак, она звалась Татьяной.', en: 'And so, she was called Tatyana.' },
+              { ru: 'Ни красотой сестры своей,', en: 'Neither by the beauty of her sister,' },
+              { ru: 'Ни свежестью ее румяной', en: 'Nor by her rosy freshness' },
+              { ru: 'Не привлекла б она очей.', en: 'Would she have attracted eyes.' },
+              { ru: 'Дика, печальна, молчалива,', en: 'Wild, sad, silent,' },
+              { ru: 'Как лань лесная, боязлива,', en: 'Timid like a forest doe,' },
+              { ru: 'Она в семье своей родной', en: 'She in her own family' },
+              { ru: 'Казалась девочкой чужой.', en: 'Seemed like a stranger girl.' },
+              { ru: 'Она ласкаться не умела', en: 'She did not know how to be affectionate' },
+              { ru: 'К отцу, ни к матери своей;', en: 'Toward her father, nor toward her mother;' },
+              { ru: 'Дитя сама, в толпе детей', en: 'A child herself, in a crowd of children' },
+              { ru: 'Играть и прыгать не хотела', en: 'She did not want to play and jump' },
+              { ru: 'И часто целый день одна', en: 'And often all day long alone' },
+              { ru: 'Сидела молча у окна.', en: 'Sat silently by the window.' }
+            ]
+          }
+        ]
+      },
+      {
+        id: 'ch3-letter',
+        shortTitle: 'Глава 3 · Письмо Татьяны',
+        title: 'Глава третья · Письмо Татьяны к Онегину',
+        subtitle: 'Искреннее признание Татьяны в точном построчном переводе',
+        stanzas: [
+          {
+            label: 'Письмо Татьяны (Часть 1)',
+            lines: [
+              { ru: 'Я к вам пишу — чего же боле?', en: 'I am writing to you — what more is there?' },
+              { ru: 'Что я могу еще сказать?', en: 'What else can I possibly say?' },
+              { ru: 'Теперь, я знаю, в вашей воле', en: 'Now, I know, it is within your will' },
+              { ru: 'Меня презреньем наказать.', en: 'To punish me with contempt.' },
+              { ru: 'Но вы, к моей несчастной доле', en: 'But you, toward my unhappy lot' },
+              { ru: 'Хоть каплю жалости храня,', en: 'Keeping at least a drop of pity,' },
+              { ru: 'Вы не оставите меня.', en: 'You will not abandon me.' },
+              { ru: 'Сначала я молчать хотела;', en: 'At first I wanted to keep silent;' },
+              { ru: 'Поверьте: моего стыда', en: 'Believe me: of my shame' },
+              { ru: 'Вы не узнали б никогда,', en: 'You would never have learned,' },
+              { ru: 'Когда б надежду я имела', en: 'If I had possessed the hope' },
+              { ru: 'Хоть редко, хоть в неделю раз', en: 'Even rarely, even once a week' },
+              { ru: 'В деревне нашей видеть вас,', en: 'To see you in our village,' },
+              { ru: 'Чтоб только слышать ваши речи,', en: 'Just to hear your speeches,' },
+              { ru: 'Вам слово молвить, и потом', en: 'To utter a word to you, and then' },
+              { ru: 'Всё думать, думать об одном', en: 'To keep thinking and thinking about one thing' },
+              { ru: 'И день и ночь до новой встречи.', en: 'Both day and night until our next meeting.' }
+            ]
+          },
+          {
+            label: 'Письмо Татьяны (Часть 2)',
+            lines: [
+              { ru: 'Но говорят, вы нелюдим;', en: 'But they say you are unsociable;' },
+              { ru: 'В глуши, в деревне всё вам скучно,', en: 'In the backwoods, in the village, everything bores you,' },
+              { ru: 'А мы… ничем мы не блестим,', en: 'And we… we do not shine with anything,' },
+              { ru: 'Хоть вам и рады простодушно.', en: 'Though we are simple-heartedly glad to see you.' },
+              { ru: 'Зачем вы посетили нас?', en: 'Why did you visit us?' },
+              { ru: 'В глуши забытого селенья', en: 'In the backwoods of a forgotten settlement' },
+              { ru: 'Я никогда не знала б вас,', en: 'I would never have known you,' },
+              { ru: 'Не знала б горького мученья.', en: 'Would not have known bitter torment.' },
+              { ru: 'Души неопытной волненья', en: 'The agitations of an inexperienced soul' },
+              { ru: 'Смирив со временем (как знать?),', en: 'Having calmed with time (who knows?),' },
+              { ru: 'По сердцу я нашла бы друга,', en: 'I would have found a companion after my own heart,' },
+              { ru: 'Была бы верная супруга', en: 'Would have been a faithful wife' },
+              { ru: 'И добродетельная мать.', en: 'And a virtuous mother.' }
+            ]
+          },
+          {
+            label: 'Письмо Татьяны (Часть 3)',
+            lines: [
+              { ru: 'Другой!.. Нет, никому на свете', en: 'Another man!.. No, to no one in the world' },
+              { ru: 'Не отдала бы сердца я!', en: 'Would I have given my heart!' },
+              { ru: 'То в вышнем суждено совете…', en: 'That is decreed in the supreme council above…' },
+              { ru: 'То воля неба: я твоя;', en: 'That is the will of heaven: I am yours;' },
+              { ru: 'Вся жизнь моя была залогом', en: 'My whole life has been a pledge' },
+              { ru: 'Свиданья верного с тобой;', en: 'Of a certain meeting with you;' },
+              { ru: 'Я знаю, ты мне послан Богом,', en: 'I know you were sent to me by God,' },
+              { ru: 'До гроба ты хранитель мой…', en: 'Until the grave you are my guardian…' },
+              { ru: 'Кто ты, мой ангел ли хранитель', en: 'Who are you, my guardian angel' },
+              { ru: 'Или коварный искуситель:', en: 'Or a cunning tempter:' },
+              { ru: 'Мои сомненья разреши.', en: 'Resolve my doubts.' },
+              { ru: 'Кончаю! Страшно перечесть…', en: 'I am finishing! It is terrifying to reread…' },
+              { ru: 'Стыдом и страхом замираю…', en: 'I grow faint with shame and fear…' },
+              { ru: 'Но мне порукой ваша честь,', en: 'Yet your honor is my guarantee,' },
+              { ru: 'И смело ей себя вверяю…', en: 'And boldly I entrust myself to it…' }
+            ]
+          }
+        ]
+      },
+      {
+        id: 'ch4',
+        shortTitle: 'Глава 4 (VII, XL)',
+        title: 'Глава четвертая · Строфы VII и XL',
+        subtitle: 'Афоризм Онегина о любви и знаменитое описание наступающей осени',
+        stanzas: [
+          {
+            label: 'Строфа VII',
+            lines: [
+              { ru: 'Чем меньше женщину мы любим,', en: 'The less we love a woman,' },
+              { ru: 'Тем легче нравимся мы ей', en: 'The more easily we please her' },
+              { ru: 'И тем ее вернее губим', en: 'And the more surely we ruin her' },
+              { ru: 'Средь обольстительных сетей.', en: 'Amid seductive snares.' },
+              { ru: 'Разврат, бывало, хладнокровный', en: 'Cold-blooded debauchery used to' },
+              { ru: 'Наукой славился любовной,', en: 'Be famed as the science of love,' },
+              { ru: 'Сам о себе везде трубя', en: 'Trumpeting about itself everywhere' },
+              { ru: 'И наслаждаясь не любя.', en: 'And taking pleasure without loving.' },
+              { ru: 'Но эта важная забава', en: 'But this pompous amusement' },
+              { ru: 'Достойна старых обезьян', en: 'Is worthy of old apes' },
+              { ru: 'Хваленых дедовских времян:', en: 'Of vaunted ancestral times:' },
+              { ru: 'Ловласов обветшала слава', en: 'The glory of Lovelaces has grown decrepit' },
+              { ru: 'Со славой красных каблуков', en: 'Along with the glory of red heels' },
+              { ru: 'И величавых париков.', en: 'And majestic wigs.' }
+            ]
+          },
+          {
+            label: 'Строфа XL',
+            lines: [
+              { ru: 'Но наше северное лето,', en: 'But our northern summer,' },
+              { ru: 'Карикатура южных зим,', en: 'A caricature of southern winters,' },
+              { ru: 'Мелькнет и нет: известно это,', en: 'Flashes by and is gone: this is well known,' },
+              { ru: 'Хоть мы признаться не хотим.', en: 'Though we do not want to admit it.' },
+              { ru: 'Уж небо осенью дышало,', en: 'Already the sky was breathing autumn,' },
+              { ru: 'Уж реже солнышко блистало,', en: 'Already the sun shone less frequently,' },
+              { ru: 'Короче становился день,', en: 'The day was growing shorter,' },
+              { ru: 'Лесов таинственная сень', en: 'The mysterious canopy of the forests' },
+              { ru: 'С печальным шумом обнажалась,', en: 'Was stripping itself bare with a sad rustle,' },
+              { ru: 'Ложился на поля туман,', en: 'Fog settled over the fields,' },
+              { ru: 'Гусей крикливых караван', en: 'A caravan of noisy geese' },
+              { ru: 'Тянулся к югу: приближалась', en: 'Stretched toward the south: there was approaching' },
+              { ru: 'Довольно скучная пора;', en: 'A rather dreary season;' },
+              { ru: 'Стоял ноябрь уж у двора.', en: 'November was already standing at the threshold.' }
+            ]
+          }
+        ]
+      },
+      {
+        id: 'ch5',
+        shortTitle: 'Глава 5 (I–II)',
+        title: 'Глава пятая · Строфы I–II',
+        subtitle: 'Долгожданный первый снег и классическая картина русской зимы',
+        stanzas: [
+          {
+            label: 'Строфа I',
+            lines: [
+              { ru: 'В тот год осенняя погода', en: 'That year the autumn weather' },
+              { ru: 'Стояла долго на дворе,', en: 'Lingeringly stood outdoors,' },
+              { ru: 'Зимы ждала, ждала природа.', en: 'Nature waited and waited for winter.' },
+              { ru: 'Снег выпал только в январе', en: 'Snow fell only in January,' },
+              { ru: 'На третье в ночь. Проснувшись рано,', en: 'On the night of the third. Waking up early,' },
+              { ru: 'В окно увидела Татьяна', en: 'Through the window Tatyana saw' },
+              { ru: 'Поутру побелевший двор,', en: 'In the morning the whitened courtyard,' },
+              { ru: 'Куртины, кровли и забор,', en: 'The flowerbeds, roofs, and fence,' },
+              { ru: 'На стеклах легкие узоры,', en: 'Delicate patterns on the windowpanes,' },
+              { ru: 'Деревья в зимнем серебре,', en: 'Trees in winter silver,' },
+              { ru: 'Сорок веселых на дворе', en: 'Merry magpies in the yard,' },
+              { ru: 'И мягко устланные горы', en: 'And hills softly carpeted' },
+              { ru: 'Зимы блистательным ковром.', en: 'With winter’s brilliant rug.' },
+              { ru: 'Всё ярко, всё бело кругом.', en: 'Everything is bright, everything is white all around.' }
+            ]
+          },
+          {
+            label: 'Строфа II',
+            lines: [
+              { ru: 'Зима!.. Крестьянин, торжествуя,', en: 'Winter!.. The peasant, triumphing,' },
+              { ru: 'На дровнях обновляет путь;', en: 'Breaks the fresh trail on his wooden sledge;' },
+              { ru: 'Его лошадка, снег почуя,', en: 'His little horse, sensing the snow,' },
+              { ru: 'Плетется рысью как-нибудь;', en: 'Plods along at a trot somehow;' },
+              { ru: 'Бразды пушистые взрывая,', en: 'Plowing up fluffy furrows,' },
+              { ru: 'Летит кибитка удалая;', en: 'A dashing covered sleigh flies by;' },
+              { ru: 'Ямщик сидит на облучке', en: 'The coachman sits on the driver’s box' },
+              { ru: 'В тулупе, в красном кушаке.', en: 'In a sheepskin coat and a red sash.' },
+              { ru: 'Вот бегает дворовый мальчик,', en: 'There runs a house-serf boy,' },
+              { ru: 'В салазки жучку посадив,', en: 'Having seated his dog Zhuchka in a small sled,' },
+              { ru: 'Себя в коня преобразив;', en: 'Having transformed himself into a horse;' },
+              { ru: 'Шалун уж заморозил пальчик:', en: 'The rascal has already frostbitten his little finger:' },
+              { ru: 'Ему и больно и смешно,', en: 'It is both painful and funny to him,' },
+              { ru: 'А мать грозит ему в окно…', en: 'While his mother shakes a finger at him from the window…' }
+            ]
+          }
+        ]
+      },
+      {
+        id: 'ch6',
+        shortTitle: 'Глава 6 (XXI–XXII, XXX–XXXII)',
+        title: 'Глава шестая · Элегия Ленского и дуэль',
+        subtitle: 'Предсмертные стихи Владимира Ленского и роковой поединок у мельницы',
+        stanzas: [
+          {
+            label: 'Строфа XXI',
+            lines: [
+              { ru: 'Стихи на случай сохранились;', en: 'The verses written for the occasion have survived;' },
+              { ru: 'Я их имею; вот они:', en: 'I possess them; here they are:' },
+              { ru: '«Куда, куда вы удалились,', en: '“Where, where have you retreated,' },
+              { ru: 'Весны моей златые дни?', en: 'Golden days of my spring?' },
+              { ru: 'Что день грядущий мне готовит?', en: 'What does the coming day prepare for me?' },
+              { ru: 'Его мой взор напрасно ловит,', en: 'My gaze tries in vain to catch it,' },
+              { ru: 'В глубокой мгле таится он.', en: 'It hides in deep darkness.' },
+              { ru: 'Нет нужды; прав судьбы закон.', en: 'No matter; the law of fate is just.' },
+              { ru: 'Паду ли я, стрелой пронзенный,', en: 'Whether I fall, pierced by an arrow,' },
+              { ru: 'Иль мимо пролетит она,', en: 'Or whether it flies past me,' },
+              { ru: 'Всё благо: бдения и сна', en: 'All is well: for waking and for sleep' },
+              { ru: 'Приходит час определенный;', en: 'The appointed hour arrives;' },
+              { ru: 'Благословен и день забот,', en: 'Blessed is the day of cares,' },
+              { ru: 'Благословен и тьмы приход!', en: 'Blessed is the arrival of darkness too!' }
+            ]
+          },
+          {
+            label: 'Строфа XXII',
+            lines: [
+              { ru: 'Блеснет заутра луч денницы', en: 'Tomorrow morning the ray of dawn will flash' },
+              { ru: 'И заиграет яркий день;', en: 'And a bright day will begin to play;' },
+              { ru: 'А я, быть может, я гробницы', en: 'While I, perhaps, will descend' },
+              { ru: 'Сойду в таинственную сень,', en: 'Into the mysterious canopy of the tomb,' },
+              { ru: 'И память юного поэта', en: 'And the memory of the young poet' },
+              { ru: 'Поглотит медленная Лета,', en: 'Will be swallowed by the slow Lethe,' },
+              { ru: 'Забудет мир меня; но ты', en: 'The world will forget me; but you,' },
+              { ru: 'Придешь ли, дева красоты,', en: 'Will you come, maiden of beauty,' },
+              { ru: 'Слезу пролить над ранней урной', en: 'To shed a tear over an early urn' },
+              { ru: 'И думать: он меня любил,', en: 'And think: he loved me,' },
+              { ru: 'Он мне единой посвятил', en: 'To me alone he dedicated' },
+              { ru: 'Рассвет печальный жизни бурной!..', en: 'The sad dawn of a stormy life!..' },
+              { ru: 'Сердечный друг, желанный друг,', en: 'Beloved friend, desired friend,' },
+              { ru: 'Приди, приди: я твой супруг!..»', en: 'Come, come: I am your spouse!..”' }
+            ]
+          },
+          {
+            label: 'Строфа XXX',
+            lines: [
+              { ru: '«Теперь сходитесь». Хладнокровно,', en: '“Now advance.” Cold-bloodedly,' },
+              { ru: 'Еще не целя, два врага', en: 'Not yet taking aim, the two foes' },
+              { ru: 'Походкой твердой, тихо, ровно', en: 'With a firm gait, quietly, evenly' },
+              { ru: 'Четыре перешли шага,', en: 'Crossed four paces,' },
+              { ru: 'Четыре смертные ступени.', en: 'Four mortal steps.' },
+              { ru: 'Свой пистолет тогда Евгений,', en: 'His pistol then Eugene,' },
+              { ru: 'Не преставая наступать,', en: 'Without ceasing to advance,' },
+              { ru: 'Стал первый тихо подымать.', en: 'Began first quietly to raise.' },
+              { ru: 'Вот пять шагов еще ступили,', en: 'Now they stepped five paces more,' },
+              { ru: 'И Ленский, жмуря левый глаз,', en: 'And Lensky, squinting his left eye,' },
+              { ru: 'Стал также целить — но как раз', en: 'Began to aim as well — but at that exact moment' },
+              { ru: 'Онегин выстрелил… Пробили', en: 'Onegin fired… The appointed hours' },
+              { ru: 'Часы урочные: поэт', en: 'Have struck: the poet' },
+              { ru: 'Роняет молча пистолет.', en: 'Silently drops his pistol.' }
+            ]
+          },
+          {
+            label: 'Строфа XXXI',
+            lines: [
+              { ru: 'На грудь кладет тихонько руку', en: 'He places his hand gently upon his chest' },
+              { ru: 'И падает. Туманный взор', en: 'And falls. His misty gaze' },
+              { ru: 'Изображает смерть, не муку.', en: 'Depicts death, not torment.' },
+              { ru: 'Так медленно по скату гор,', en: 'Just so slowly down a mountain slope,' },
+              { ru: 'На солнце искрами блистая,', en: 'Glittering with sparks in the sun,' },
+              { ru: 'Спадает глыба снеговая.', en: 'A block of snow slides down.' },
+              { ru: 'Мгновенным холодом облит,', en: 'Drenched with an instantaneous chill,' },
+              { ru: 'Онегин к юноше спешит,', en: 'Onegin hurries toward the youth,' },
+              { ru: 'Глядит, зовет его… напрасно:', en: 'Looks, calls him… in vain:' },
+              { ru: 'Его уж нет. Младой певец', en: 'He is no more. The young singer' },
+              { ru: 'Нашел безвременный конец!', en: 'Has met an untimely end!' },
+              { ru: 'Дохнула буря, цвет прекрасный', en: 'A storm breathed, the lovely blossom' },
+              { ru: 'Увял на утренней заре,', en: 'Withered at morning dawn,' },
+              { ru: 'Потух огонь на алтаре!..', en: 'The fire went out upon the altar!..' }
+            ]
+          },
+          {
+            label: 'Строфа XXXII',
+            lines: [
+              { ru: 'Недвижим он лежал, и странен', en: 'Motionless he lay, and strange' },
+              { ru: 'Был томный мир его чела.', en: 'Was the languid peace of his brow.' },
+              { ru: 'Под грудь он был навылет ранен;', en: 'Below the chest he was shot clean through;' },
+              { ru: 'Дымясь, из раны кровь текла.', en: 'Steaming, blood flowed from the wound.' },
+              { ru: 'Тому назад одно мгновенье', en: 'One single instant ago' },
+              { ru: 'В сем сердце билось вдохновенье,', en: 'Inspiration beat in this heart,' },
+              { ru: 'Вражда, надежда и любовь,', en: 'Enmity, hope, and love,' },
+              { ru: 'Играла жизнь, кипела кровь;', en: 'Life played, blood boiled;' },
+              { ru: 'Теперь, как в доме опустелом,', en: 'Now, as in a deserted house,' },
+              { ru: 'Всё в нем и тихо и темно;', en: 'Everything within it is both quiet and dark;' },
+              { ru: 'Замолкло навсегда оно.', en: 'It has fallen silent forever.' },
+              { ru: 'Закрыты ставни, окна мелом', en: 'The shutters are closed, the windows with chalk' },
+              { ru: 'Забелены. Хозяйки нет.', en: 'Are whitewashed over. The mistress is gone.' },
+              { ru: 'А где, Бог весть. Пропал и след.', en: 'And where, God knows. Even the trace has vanished.' }
+            ]
+          }
+        ]
+      },
+      {
+        id: 'ch7',
+        shortTitle: 'Глава 7 (I, XXXVI)',
+        title: 'Глава седьмая · Строфы I и XXXVI',
+        subtitle: 'Приход весны в деревню и прибытие Татьяны в Москву',
+        stanzas: [
+          {
+            label: 'Строфа I',
+            lines: [
+              { ru: 'Гонимы вешними лучами,', en: 'Driven by spring sunbeams,' },
+              { ru: 'С окрестных гор уже снега', en: 'From the surrounding hills already the snows' },
+              { ru: 'Сбежали мутными ручьями', en: 'Have run down in muddy streams' },
+              { ru: 'На потопленные луга.', en: 'Onto the flooded meadows.' },
+              { ru: 'Улыбкой ясною природа', en: 'With a clear smile nature' },
+              { ru: 'Сквозь сон встречает утро года;', en: 'Through its sleep greets the morning of the year;' },
+              { ru: 'Синея блещут небеса.', en: 'Turning deep blue, the skies gleam.' },
+              { ru: 'Еще прозрачные леса', en: 'The still transparent forests' },
+              { ru: 'Как будто пухом зеленеют.', en: 'Turn green as if with soft down.' },
+              { ru: 'Пчела за данью полевой', en: 'The bee for its field tribute' },
+              { ru: 'Летит из кельи восковой.', en: 'Flies out from its waxen cell.' },
+              { ru: 'Долины сохнут и пестреют;', en: 'The valleys dry and grow colorful;' },
+              { ru: 'Стада шумят, и соловей', en: 'Herds make noise, and the nightingale' },
+              { ru: 'Уж пел в безмолвии ночей.', en: 'Has already sung in the stillness of nights.' }
+            ]
+          },
+          {
+            label: 'Строфа XXXVI',
+            lines: [
+              { ru: 'Но вот уж близко. Перед ними', en: 'But now it is already near. Before them' },
+              { ru: 'Уж белокаменной Москвы,', en: 'Of white-walled Moscow already,' },
+              { ru: 'Как жар, крестами золотыми', en: 'Like glowing embers, with golden crosses' },
+              { ru: 'Горят старинные главы.', en: 'The ancient church domes burn.' },
+              { ru: 'Ах, братцы! как я был доволен,', en: 'Ah, brothers! How pleased I was' },
+              { ru: 'Когда церквей и колоколен,', en: 'When of churches and bell-towers,' },
+              { ru: 'Садов, чертогов полукруг', en: 'Of gardens and palaces a semicircle' },
+              { ru: 'Открылся предо мною вдруг!', en: 'Opened up before me suddenly!' },
+              { ru: 'Как часто в горестной разлуке,', en: 'How often in sorrowful separation,' },
+              { ru: 'В моей блуждающей судьбе,', en: 'In my wandering fate,' },
+              { ru: 'Москва, я думал о тебе!', en: 'Moscow, I thought of you!' },
+              { ru: 'Москва… как много в этом звуке', en: 'Moscow… how much in this sound' },
+              { ru: 'Для сердца русского слилось!', en: 'Has merged together for the Russian heart!' },
+              { ru: 'Как много в нем отозвалось!', en: 'How much has echoed within it!' }
+            ]
+          }
+        ]
+      },
+      {
+        id: 'ch8',
+        shortTitle: 'Глава 8 · Письмо Онегина и финал',
+        title: 'Глава восьмая · Письмо Онегина и Строфа XLVII',
+        subtitle: 'Запоздалая страсть Онегина и знаменитый ответ княгини Татьяны',
+        stanzas: [
+          {
+            label: 'Письмо Онегина к Татьяне (Фрагмент)',
+            lines: [
+              { ru: 'Предвижу всё: вас оскорбит', en: 'I foresee everything: you will be offended by' },
+              { ru: 'Печальной тайны объясненье.', en: 'The explanation of a sad secret.' },
+              { ru: 'Какое горькое презренье', en: 'What bitter contempt' },
+              { ru: 'Ваш гордый взгляд изобразит!', en: 'Your proud gaze will express!' },
+              { ru: 'Чего хочу? с какою целью', en: 'What do I want? With what purpose' },
+              { ru: 'Открою душу вам свою?', en: 'Do I open my soul to you?' },
+              { ru: 'Какому злобному веселью,', en: 'To what malicious merriment,' },
+              { ru: 'Быть может, повод подаю!', en: 'Perhaps, am I giving occasion!' },
+              { ru: 'Нет, поминутно видеть вас,', en: 'No, to see you every minute,' },
+              { ru: 'Повсюду следовать за вами,', en: 'To follow you everywhere,' },
+              { ru: 'Улыбку уст, движенье глаз', en: 'The smile of your lips, the movement of your eyes' },
+              { ru: 'Ловить влюбленными глазами,', en: 'To catch with enamored eyes,' },
+              { ru: 'Внимать вам долго, понимать', en: 'To listen to you long, to comprehend' },
+              { ru: 'Душой все ваше совершенство,', en: 'With my soul all your perfection,' },
+              { ru: 'Пред вами в муках замирать,', en: 'To grow faint in torment before you,' },
+              { ru: 'Бледнеть и гаснуть… вот блаженство!', en: 'To turn pale and fade away… that is bliss!' },
+              { ru: 'Но так и быть: я сам себе', en: 'Yet so be it: to myself' },
+              { ru: 'Противиться не в силах боле;', en: 'I have no strength to resist any longer;' },
+              { ru: 'Всё решено: я в вашей воле,', en: 'Everything is decided: I am in your power,' },
+              { ru: 'И предаюсь моей судьбе.', en: 'And I surrender myself to my fate.' }
+            ]
+          },
+          {
+            label: 'Строфа XLVII (Ответ Татьяны)',
+            lines: [
+              { ru: 'А счастье было так возможно,', en: 'And happiness was so possible,' },
+              { ru: 'Так близко!.. Но судьба моя', en: 'So close!.. Yet my fate' },
+              { ru: 'Уж решена. Неосторожно,', en: 'Is already decided. Imprudently,' },
+              { ru: 'Быть может, поступила я:', en: 'Perhaps, I acted:' },
+              { ru: 'Меня с слезами заклинаний', en: 'With tears of entreaty' },
+              { ru: 'Молила мать; для бедной Тани', en: 'My mother implored me; for poor Tanya' },
+              { ru: 'Все были жребии равны…', en: 'All lots in life were equal…' },
+              { ru: 'Я вышла замуж. Вы должны,', en: 'I got married. You must,' },
+              { ru: 'Я вас прошу, меня оставить;', en: 'I beg you, leave me;' },
+              { ru: 'Я знаю: в вашем сердце есть', en: 'I know: in your heart there is' },
+              { ru: 'И гордость, и прямая честь.', en: 'Both pride and straightforward honor.' },
+              { ru: 'Я вас люблю (к чему лукавить?),', en: 'I love you (why dissemble?),' },
+              { ru: 'Но я другому отдана;', en: 'But I have been given to another;' },
+              { ru: 'Я буду век ему верна».', en: 'I will be faithful to him forever.”' }
+            ]
+          }
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // МИНИ-СЛОВАРЬ С ТРАНСКРИПЦИЕЙ И ПОЯСНЕНИЯМИ ДЛЯ КЛЮЧЕВЫХ АНГЛИЙСКИХ СЛОВ
+    // =========================================================================
+    const LEXICON = {
+      'intending': { pos: 'verb (participle)', ipa: '/ɪnˈtendɪŋ/', ru: 'намереваясь, помышляя' },
+      'amuse': { pos: 'verb', ipa: '/əˈmjuːz/', ru: 'забавлять, развлекать' },
+      'pledge': { pos: 'noun', ipa: '/pledʒ/', ru: 'залог, обет' },
+      'worthy': { pos: 'adjective', ipa: '/ˈwɜːrði/', ru: 'достойный' },
+      'sacred': { pos: 'adjective', ipa: '/ˈseɪkrɪd/', ru: 'святой, священный' },
+      'lofty': { pos: 'adjective', ipa: '/ˈlɒfti/', ru: 'высокий, возвышенный' },
+      'partial': { pos: 'adjective', ipa: '/ˈpɑːrʃl/', ru: 'пристрастный, неравнодушный' },
+      'motley': { pos: 'adjective', ipa: '/ˈmɒtli/', ru: 'пёстрый, разнородный' },
+      'careless': { pos: 'adjective', ipa: '/ˈkerləs/', ru: 'небрежный, беспечный' },
+      'withered': { pos: 'adjective', ipa: '/ˈwɪðərd/', ru: 'увядший, иссохший' },
+      'observations': { pos: 'noun (plural)', ipa: '/ˌɒbzərˈveɪʃnz/', ru: 'наблюдения' },
+      'principles': { pos: 'noun (plural)', ipa: '/ˈprɪnsəplz/', ru: 'правила, устои' },
+      'boredom': { pos: 'noun', ipa: '/ˈbɔːrdəm/', ru: 'скука, тоска' },
+      'perfidy': { pos: 'noun', ipa: '/ˈpɜːrfədi/', ru: 'коварство, вероломство' },
+      'base': { pos: 'adjective', ipa: '/beɪs/', ru: 'низкий, подлый' },
+      'rake': { pos: 'noun', ipa: '/reɪk/', ru: 'повеса, гуляка' },
+      'supreme': { pos: 'adjective', ipa: '/suːˈpriːm/', ru: 'всевышний, верховный' },
+      'heir': { pos: 'noun', ipa: '/er/', ru: 'наследник' },
+      'relatives': { pos: 'noun (plural)', ipa: '/ˈrelətɪvz/', ru: 'родные, родственники' },
+      'prefaces': { pos: 'noun (plural)', ipa: '/ˈprefəsɪz/', ru: 'предисловия' },
+      'acquaint': { pos: 'verb', ipa: '/əˈkweɪnt/', ru: 'познакомить' },
+      'banks': { pos: 'noun (plural)', ipa: '/bæŋks/', ru: 'берега (реки)' },
+      'nobly': { pos: 'adverb', ipa: '/ˈnoʊbli/', ru: 'благородно' },
+      'debts': { pos: 'noun (plural)', ipa: '/dets/', ru: 'долги' },
+      'annually': { pos: 'adverb', ipa: '/ˈænjuəli/', ru: 'ежегодно' },
+      'squandered': { pos: 'verb (past)', ipa: '/ˈskwɒndərd/', ru: 'промотал, растратил' },
+      'frisky': { pos: 'adjective', ipa: '/ˈfrɪski/', ru: 'резвый, игривый' },
+      'endearing': { pos: 'adjective', ipa: '/ɪnˈdɪrɪŋ/', ru: 'милый, располагающий к себе' },
+      'exhausted': { pos: 'adjective', ipa: '/ɪɡˈzɔːstɪd/', ru: 'измученный, истощённый' },
+      'scolded': { pos: 'verb (past)', ipa: '/ˈskoʊldɪd/', ru: 'бранил, ругал' },
+      'pranks': { pos: 'noun (plural)', ipa: '/præŋks/', ru: 'шалости, проказы' },
+      'rebellious': { pos: 'adjective', ipa: '/rɪˈbeljəs/', ru: 'мятежный, бунтарский' },
+      'liberty': { pos: 'noun', ipa: '/ˈlɪbərti/', ru: 'свобода, воля' },
+      'effortless': { pos: 'adjective', ipa: '/ˈefərtləs/', ru: 'непринуждённый, лёгкий' },
+      'pedant': { pos: 'noun', ipa: '/ˈpednt/', ru: 'педант' },
+      'connoisseur': { pos: 'noun', ipa: '/ˌkɒnəˈsɜːr/', ru: 'знаток, ценитель' },
+      'dispute': { pos: 'noun', ipa: '/dɪˈspjuːt/', ru: 'спор, диспут' },
+      'provoke': { pos: 'verb', ipa: '/prəˈvoʊk/', ru: 'возбуждать, вызывать' },
+      'secluded': { pos: 'adjective', ipa: '/sɪˈkluːdɪd/', ru: 'уединённый' },
+      'manor': { pos: 'noun', ipa: '/ˈmænər/', ru: 'поместье, усадьба' },
+      'meadows': { pos: 'noun (plural)', ipa: '/ˈmedoʊz/', ru: 'луга' },
+      'grainfields': { pos: 'noun (plural)', ipa: '/ˈɡreɪnfiːldz/', ru: 'нивы, хлебные поля' },
+      'neglected': { pos: 'adjective', ipa: '/nɪˈɡlektɪd/', ru: 'запущенный' },
+      'pensive': { pos: 'adjective', ipa: '/ˈpensɪv/', ru: 'задумчивый' },
+      'consecrate': { pos: 'verb', ipa: '/ˈkɒnsɪkreɪt/', ru: 'освятить, посвятить' },
+      'sonorous': { pos: 'adjective', ipa: '/ˈsɒnərəs/', ru: 'звучный' },
+      'affectation': { pos: 'noun', ipa: '/ˌæfekˈteɪʃn/', ru: 'жеманство, манерность' },
+      'timid': { pos: 'adjective', ipa: '/ˈtɪmɪd/', ru: 'боязливый, робкий' },
+      'doe': { pos: 'noun', ipa: '/doʊ/', ru: 'лань, самка оленя' },
+      'contempt': { pos: 'noun', ipa: '/kənˈtempt/', ru: 'презрение' },
+      'pity': { pos: 'noun', ipa: '/ˈpɪti/', ru: 'жалость, сострадание' },
+      'abandon': { pos: 'verb', ipa: '/əˈbændən/', ru: 'оставить, покинуть' },
+      'utter': { pos: 'verb', ipa: '/ˈʌtər/', ru: 'молвить, произнести' },
+      'unsociable': { pos: 'adjective', ipa: '/ʌnˈsoʊʃəbl/', ru: 'нелюдимый' },
+      'backwoods': { pos: 'noun', ipa: '/ˈbækwʊdz/', ru: 'глушь, захолустье' },
+      'torment': { pos: 'noun', ipa: '/ˈtɔːrment/', ru: 'мучение, мука' },
+      'virtuous': { pos: 'adjective', ipa: '/ˈvɜːrtʃuəs/', ru: 'добродетельный' },
+      'decreed': { pos: 'verb (participle)', ipa: '/dɪˈkriːd/', ru: 'суждено, предрешено' },
+      'guardian': { pos: 'noun', ipa: '/ˈɡɑːrdiən/', ru: 'хранитель, защитник' },
+      'cunning': { pos: 'adjective', ipa: '/ˈkʌnɪŋ/', ru: 'коварный, хитрый' },
+      'tempter': { pos: 'noun', ipa: '/ˈtemptər/', ru: 'искуситель' },
+      'entrust': { pos: 'verb', ipa: '/ɪnˈtrʌst/', ru: 'вверять, доверять' },
+      'seductive': { pos: 'adjective', ipa: '/sɪˈdʌktɪv/', ru: 'обольстительный' },
+      'snares': { pos: 'noun (plural)', ipa: '/snerz/', ru: 'сети, ловушки' },
+      'debauchery': { pos: 'noun', ipa: '/dɪˈbɔːtʃəri/', ru: 'разврат' },
+      'decrepit': { pos: 'adjective', ipa: '/dɪˈkrepɪt/', ru: 'обветшалый, дряхлый' },
+      'canopy': { pos: 'noun', ipa: '/ˈkænəpi/', ru: 'сень, полог' },
+      'dreary': { pos: 'adjective', ipa: '/ˈdrɪri/', ru: 'скучный, унылый' },
+      'threshold': { pos: 'noun', ipa: '/ˈθreʃhoʊld/', ru: 'порог, двор' },
+      'lingeringly': { pos: 'adverb', ipa: '/ˈlɪŋɡərɪŋli/', ru: 'долго, затяжно' },
+      'magpies': { pos: 'noun (plural)', ipa: '/ˈmæɡpaɪz/', ru: 'сороки' },
+      'peasant': { pos: 'noun', ipa: '/ˈpeznt/', ru: 'крестьянин' },
+      'furrows': { pos: 'noun (plural)', ipa: '/ˈfɜːroʊz/', ru: 'борозды' },
+      'coachman': { pos: 'noun', ipa: '/ˈkoʊtʃmən/', ru: 'ямщик, кучер' },
+      'rascal': { pos: 'noun', ipa: '/ˈræskl/', ru: 'шалун, проказник' },
+      'retreated': { pos: 'verb (past)', ipa: '/rɪˈtriːtɪd/', ru: 'удалились, отступили' },
+      'pierced': { pos: 'verb (participle)', ipa: '/pɪrst/', ru: 'пронзённый' },
+      'dawn': { pos: 'noun', ipa: '/dɔːn/', ru: 'денница, рассвет, заря' },
+      'untimely': { pos: 'adjective', ipa: '/ʌnˈtaɪmli/', ru: 'безвременный' },
+      'languid': { pos: 'adjective', ipa: '/ˈlæŋɡwɪd/', ru: 'томный, вялый' },
+      'brow': { pos: 'noun', ipa: '/braʊ/', ru: 'чело, лоб' },
+      'enmity': { pos: 'noun', ipa: '/ˈenməti/', ru: 'вражда' },
+      'shutters': { pos: 'noun (plural)', ipa: '/ˈʃʌtərz/', ru: 'ставни' },
+      'sunbeams': { pos: 'noun (plural)', ipa: '/ˈsʌnbiːmz/', ru: 'лучи солнца' },
+      'embers': { pos: 'noun (plural)', ipa: '/ˈembərz/', ru: 'жар, горячие угли' },
+      'domes': { pos: 'noun (plural)', ipa: '/doʊmz/', ru: 'главы, купола' },
+      'foresee': { pos: 'verb', ipa: '/fɔːrˈsiː/', ru: 'предвидеть' },
+      'enamored': { pos: 'adjective', ipa: '/ɪˈnæmərd/', ru: 'влюблённый' },
+      'bliss': { pos: 'noun', ipa: '/blɪs/', ru: 'блаженство' },
+      'surrender': { pos: 'verb', ipa: '/səˈrendər/', ru: 'предаваться, сдаваться' },
+      'imprudently': { pos: 'adverb', ipa: '/ɪmˈpruːdəntli/', ru: 'неосторожно' },
+      'entreaty': { pos: 'noun', ipa: '/ɪnˈtriːti/', ru: 'мольба, заклинание' },
+      'dissemble': { pos: 'verb', ipa: '/dɪˈsembl/', ru: 'лукавить, притворяться' }
+    };
+
+    // =========================================================================
+    // СОСТОЯНИЕ ПРИЛОЖЕНИЯ
+    // =========================================================================
+    let currentSectionIndex = 0;
+    let displayMode = 'interactive'; // 'interactive' | 'show-all'
+    let pinnedLines = new Set();
+    let vocabulary = JSON.parse(localStorage.getItem('onegin_vocab_v1') || '[]');
+    let selectedWordData = null;
+
+    // Состояние викторины
+    let quizQuestions = [];
+    let quizIndex = 0;
+    let quizScore = 0;
+    let quizAnswered = false;
+
+    // =========================================================================
+    // ИНИЦИАЛИЗАЦИЯ
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      renderNavigation();
+      renderSection(0);
+      updateVocabBadge();
+    });
+
+    // Отрисовка верхнего меню глав
+    function renderNavigation() {
+      const nav = document.getElementById('chapter-nav');
+      nav.innerHTML = SECTIONS.map((sec, idx) => {
+        const isActive = idx === currentSectionIndex;
+        return `
+          <button onclick="renderSection(${idx})"
+            class="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-medium transition-all whitespace-nowrap ${
+              isActive
+                ? 'bg-burgundy text-white shadow-sm'
+                : 'bg-paperCard/80 text-inkMuted hover:text-ink hover:bg-paperCard border border-borderWarm/80'
+            }">
+            ${sec.shortTitle}
+          </button>
+        `;
+      }).join('');
+    }
+
+    // Отрисовка выбранного раздела
+    function renderSection(index) {
+      currentSectionIndex = index;
+      pinnedLines.clear();
+      renderNavigation();
+
+      const section = SECTIONS[index];
+      const header = document.getElementById('section-header');
+      header.innerHTML = `
+        <div class="inline-block px-3 py-1 rounded-full bg-goldLight/60 text-burgundy text-xs font-semibold tracking-wider uppercase mb-2">
+          Фрагмент ${index + 1} из ${SECTIONS.length}
+        </div>
+        <h2 class="font-serifTitle text-3xl sm:text-4xl font-bold text-ink">${section.title}</h2>
+        <p class="text-sm text-inkMuted mt-1.5">${section.subtitle}</p>
+      `;
+
+      const container = document.getElementById('poem-container');
+      container.innerHTML = section.stanzas.map((stanza, sIdx) => {
+        const linesHtml = stanza.lines.map((line, lIdx) => {
+          const lineId = `s${sIdx}-l${lIdx}`;
+          const interactiveEnHtml = tokenizeEnglishLine(line.en, line.ru);
+          const escapedEn = line.en.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+
+          return `
+            <div id="${lineId}" onclick="togglePinLine('${lineId}')"
+              class="line-card group relative rounded-xl border border-transparent hover:border-borderWarm hover:bg-paperCard/90 px-3 py-2.5 sm:px-4 sm:py-3 transition-all cursor-pointer grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-6 items-center ${
+                displayMode === 'show-all' ? 'force-show bg-paperCard/60 border-borderWarm/60' : ''
+              }">
+              
+              <!-- Левая колонка: Русский оригинал + кнопка перевода -->
+              <div class="md:col-span-6 flex items-center justify-between gap-3">
+                <div class="flex items-baseline gap-2.5">
+                  <span class="text-[11px] font-mono text-inkMuted/60 select-none w-5 text-right shrink-0">${lIdx + 1}</span>
+                  <p class="font-serifPoem text-base sm:text-[17px] text-ink leading-relaxed">
+                    ${line.ru}
+                  </p>
+                </div>
+
+                <!-- Кнопка показа/закрепления перевода -->
+                <button type="button"
+                  onclick="event.stopPropagation(); togglePinLine('${lineId}')"
+                  title="Показать / закрепить точный перевод"
+                  class="pin-btn shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium border border-borderWarm bg-paper hover:bg-goldLight/70 text-inkMuted hover:text-burgundy transition">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5C11.783 10.77 8.07 15.61 3 18.129" />
+                  </svg>
+                  <span class="hidden sm:inline">Перевод</span>
+                </button>
+              </div>
+
+              <!-- Правая колонка: Точный английский перевод + озвучка -->
+              <div class="translation-box md:col-span-6 flex items-center justify-between gap-3 pl-7 md:pl-4 md:border-l md:border-borderWarm/80">
+                <p class="text-sm sm:text-[15px] text-burgundy font-medium leading-relaxed">
+                  ${interactiveEnHtml}
+                </p>
+
+                <!-- Кнопка озвучивания (TTS) -->
+                <button type="button"
+                  onclick="event.stopPropagation(); speakText('${escapedEn}')"
+                  title="Озвучить английский перевод"
+                  class="shrink-0 p-2 rounded-lg bg-paperDark/80 hover:bg-burgundy text-burgundy hover:text-white transition"
+                  aria-label="Озвучить строку">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <section class="bg-paperCard/85 border border-borderWarm rounded-2xl p-4 sm:p-6 shadow-sm">
+            <div class="flex items-center justify-between pb-3 mb-3 border-b border-borderWarm/80">
+              <h3 class="font-serifTitle text-xl sm:text-2xl font-bold text-burgundy tracking-wide">${stanza.label}</h3>
+              <button onclick="speakStanza(${sIdx})"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-paper hover:bg-goldLight/60 border border-borderWarm text-xs font-medium text-ink transition">
+                <svg class="w-3.5 h-3.5 text-burgundy" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span>Прослушать строфу (EN)</span>
+              </button>
+            </div>
+            <div class="space-y-1">
+              ${linesHtml}
+            </div>
+          </section>
+        `;
+      }).join('');
+
+      // Обновление нижних кнопок навигации
+      document.getElementById('prev-section-btn').disabled = index === 0;
+      document.getElementById('next-section-btn').disabled = index === SECTIONS.length - 1;
+      document.getElementById('section-counter').textContent = `${section.shortTitle} (${index + 1} / ${SECTIONS.length})`;
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function navigateSection(delta) {
+      const next = currentSectionIndex + delta;
+      if (next >= 0 && next < SECTIONS.length) {
+        renderSection(next);
+      }
+    }
+
+    // Разбиваем английскую строку на кликабельные слова
+    function tokenizeEnglishLine(enText, ruText) {
+      const safeEn = enText.replace(/"/g, '&quot;');
+      const safeRu = ruText.replace(/"/g, '&quot;');
+      return enText.split(/(\s+)/).map(token => {
+        if (/^\s+$/.test(token)) return token;
+        const clean = token.replace(/^[^a-zA-Z’']+|[^a-zA-Z’']+$/g, '');
+        if (!clean || clean.length < 2) return token;
+        return `<span class="en-word" onclick="event.stopPropagation(); inspectWord('${clean}', '${safeEn}', '${safeRu}')">${token}</span>`;
+      }).join('');
+    }
+
+    // =========================================================================
+    // УПРАВЛЕНИЕ ОТОБРАЖЕНИЕМ ПЕРЕВОДА (HOVER / CLICK / SHOW ALL)
+    // =========================================================================
+    function setDisplayMode(mode) {
+      displayMode = mode;
+      const container = document.getElementById('poem-container');
+      const btnInter = document.getElementById('btn-mode-interactive');
+      const btnAll = document.getElementById('btn-mode-showall');
+
+      if (mode === 'show-all') {
+        container.classList.remove('mode-interactive');
+        container.classList.add('mode-show-all');
+        document.querySelectorAll('.line-card').forEach(el => {
+          el.classList.add('force-show', 'bg-paperCard/60', 'border-borderWarm/60');
+        });
+        btnAll.className = 'px-3 py-1.5 rounded-lg font-medium transition-all bg-burgundy text-white shadow-sm';
+        btnInter.className = 'px-3 py-1.5 rounded-lg font-medium text-inkMuted hover:text-ink transition-all';
+      } else {
+        container.classList.remove('mode-show-all');
+        container.classList.add('mode-interactive');
+        document.querySelectorAll('.line-card').forEach(el => {
+          el.classList.remove('force-show', 'bg-paperCard/60', 'border-borderWarm/60');
+        });
+        btnInter.className = 'px-3 py-1.5 rounded-lg font-medium transition-all bg-burgundy text-white shadow-sm';
+        btnAll.className = 'px-3 py-1.5 rounded-lg font-medium text-inkMuted hover:text-ink transition-all';
+      }
+    }
+
+    function togglePinLine(lineId) {
+      const el = document.getElementById(lineId);
+      if (!el) return;
+      const btn = el.querySelector('.pin-btn');
+
+      if (pinnedLines.has(lineId)) {
+        pinnedLines.delete(lineId);
+        el.classList.remove('is-pinned');
+        if (btn) {
+          btn.classList.remove('bg-burgundy', 'text-white', 'border-burgundy');
+          btn.classList.add('bg-paper', 'text-inkMuted', 'border-borderWarm');
+        }
+      } else {
+        pinnedLines.add(lineId);
+        el.classList.add('is-pinned');
+        if (btn) {
+          btn.classList.remove('bg-paper', 'text-inkMuted', 'border-borderWarm');
+          btn.classList.add('bg-burgundy', 'text-white', 'border-burgundy');
+        }
+      }
+    }
+
+    function clearPinnedLines() {
+      pinnedLines.clear();
+      document.querySelectorAll('.line-card').forEach(el => {
+        el.classList.remove('is-pinned');
+        const btn = el.querySelector('.pin-btn');
+        if (btn) {
+          btn.classList.remove('bg-burgundy', 'text-white', 'border-burgundy');
+          btn.classList.add('bg-paper', 'text-inkMuted', 'border-borderWarm');
+        }
+      });
+      showToast('Закрепления строк сброшены');
+    }
+
+    // =========================================================================
+    // ОЗВУЧИВАНИЕ (WEB SPEECH API)
+    // =========================================================================
+    function speakText(text) {
+      if (!('speechSynthesis' in window)) {
+        showToast('Озвучивание не поддерживается вашим браузером');
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'en-US';
+      utterance.rate = 0.92;
+      window.speechSynthesis.speak(utterance);
+    }
+
+    function speakStanza(stanzaIdx) {
+      const stanza = SECTIONS[currentSectionIndex].stanzas[stanzaIdx];
+      if (!stanza) return;
+      const fullText = stanza.lines.map(l => l.en).join(' ');
+      speakText(fullText);
+      showToast(`Озвучивание: ${stanza.label}`);
+    }
+
+    function speakCurrentWord() {
+      if (selectedWordData) {
+        speakText(selectedWordData.word);
+      }
+    }
+
+    // =========================================================================
+    // ИНСПЕКТОР СЛОВ И ЛИЧНЫЙ СЛОВАРЬ
+    // =========================================================================
+    function inspectWord(rawWord, contextEn, contextRu) {
+      const lower = rawWord.toLowerCase();
+      const entry = LEXICON[lower];
+
+      selectedWordData = {
+        word: rawWord,
+        pos: entry ? `${entry.pos} · ${entry.ipa}` : 'Английское слово из текста',
+        meaning: entry ? entry.ru : `См. перевод строки: «${contextRu}»`,
+        contextEn,
+        contextRu
+      };
+
+      document.getElementById('wm-word').textContent = selectedWordData.word;
+      document.getElementById('wm-pos').textContent = selectedWordData.pos;
+      document.getElementById('wm-meaning').textContent = selectedWordData.meaning;
+      document.getElementById('wm-context-en').textContent = `«${contextEn}»`;
+      document.getElementById('wm-context-ru').textContent = `«${contextRu}»`;
+
+      const exists = vocabulary.some(item => item.word.toLowerCase() === lower);
+      const saveBtn = document.getElementById('wm-save-btn');
+      if (exists) {
+        saveBtn.innerHTML = '<span>Уже в словаре</span>';
+        saveBtn.disabled = true;
+        saveBtn.classList.add('opacity-60');
+      } else {
+        saveBtn.innerHTML = `
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+          </svg>
+          <span>В мой словарь</span>
+        `;
+        saveBtn.disabled = false;
+        saveBtn.classList.remove('opacity-60');
+      }
+
+      const modal = document.getElementById('word-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeWordModal(e) {
+      if (e && e.target !== e.currentTarget) return;
+      const modal = document.getElementById('word-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function saveCurrentWordToVocab() {
+      if (!selectedWordData) return;
+      const exists = vocabulary.some(item => item.word.toLowerCase() === selectedWordData.word.toLowerCase());
+      if (!exists) {
+        vocabulary.unshift(selectedWordData);
+        localStorage.setItem('onegin_vocab_v1', JSON.stringify(vocabulary));
+        updateVocabBadge();
+        showToast(`Слово «${selectedWordData.word}» добавлено в словарь`);
+      }
+      closeWordModal();
+    }
+
+    function updateVocabBadge() {
+      document.getElementById('vocab-count-badge').textContent = vocabulary.length;
+    }
+
+    function toggleVocabDrawer(open) {
+      const drawer = document.getElementById('vocab-drawer');
+      if (open) {
+        renderVocabList();
+        drawer.classList.remove('hidden');
+      } else {
+        drawer.classList.add('hidden');
+      }
+    }
+
+    function renderVocabList() {
+      const listEl = document.getElementById('vocab-list');
+      if (vocabulary.length === 0) {
+        listEl.innerHTML = `
+          <div class="text-center py-12 px-4">
+            <div class="w-12 h-12 rounded-2xl bg-paperDark text-inkMuted flex items-center justify-center mx-auto mb-3">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+              </svg>
+            </div>
+            <p class="text-sm font-medium text-ink">Ваш словарь пока пуст</p>
+            <p class="text-xs text-inkMuted mt-1">Кликните на любое английское слово в переводе, чтобы изучить его и сохранить сюда.</p>
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = vocabulary.map((item, idx) => {
+        const escapedWord = item.word.replace(/'/g, "\\'");
+        return `
+          <div class="bg-paper rounded-xl p-3.5 border border-borderWarm flex items-start justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="font-bold text-burgundy text-base">${item.word}</span>
+                <button onclick="speakText('${escapedWord}')" class="text-inkMuted hover:text-burgundy" title="Произнести">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                  </svg>
+                </button>
+              </div>
+              <p class="text-xs text-inkMuted italic">${item.pos}</p>
+              <p class="text-sm font-medium text-ink mt-1">${item.meaning}</p>
+              <p class="text-xs text-inkMuted mt-1.5 border-l-2 border-gold pl-2 italic">«${item.contextEn}»</p>
+            </div>
+            <button onclick="removeVocabItem(${idx})" class="text-inkMuted hover:text-burgundy p-1" title="Удалить">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+              </svg>
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function removeVocabItem(idx) {
+      vocabulary.splice(idx, 1);
+      localStorage.setItem('onegin_vocab_v1', JSON.stringify(vocabulary));
+      updateVocabBadge();
+      renderVocabList();
+    }
+
+    function clearVocabulary() {
+      vocabulary = [];
+      localStorage.setItem('onegin_vocab_v1', JSON.stringify(vocabulary));
+      updateVocabBadge();
+      renderVocabList();
+      showToast('Словарь очищен');
+    }
+
+    function copyVocabToClipboard() {
+      if (vocabulary.length === 0) {
+        showToast('Словарь пуст');
+        return;
+      }
+      const text = vocabulary.map(v => `${v.word} — ${v.meaning} (${v.contextEn})`).join('\n');
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast('Список слов скопирован в буфер обмена');
+      } catch (err) {
+        showToast('Не удалось скопировать');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    // =========================================================================
+    // РЕЖИМ САМОПРОВЕРКИ (QUIZ ПО СТРОКАМ ТЕКУЩЕГО РАЗДЕЛА)
+    // =========================================================================
+    function openQuizModal() {
+      const section = SECTIONS[currentSectionIndex];
+      const allLines = section.stanzas.flatMap(s => s.lines);
+      // Перемешиваем и берём до 5 вопросов
+      const shuffled = [...allLines].sort(() => Math.random() - 0.5);
+      const picked = shuffled.slice(0, Math.min(5, shuffled.length));
+
+      quizQuestions = picked.map(target => {
+        const distractors = allLines
+          .filter(l => l.en !== target.en)
+          .sort(() => Math.random() - 0.5)
+          .slice(0, 3)
+          .map(l => l.en);
+        const options = [target.en, ...distractors].sort(() => Math.random() - 0.5);
+        return {
+          ru: target.ru,
+          correct: target.en,
+          options
+        };
+      });
+
+      quizIndex = 0;
+      quizScore = 0;
+      renderQuizQuestion();
+
+      const modal = document.getElementById('quiz-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeQuizModal(e) {
+      if (e && e.target !== e.currentTarget) return;
+      const modal = document.getElementById('quiz-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function renderQuizQuestion() {
+      quizAnswered = false;
+      const body = document.getElementById('quiz-body');
+      const progress = document.getElementById('quiz-progress');
+
+      if (quizIndex >= quizQuestions.length) {
+        progress.textContent = 'Результат';
+        body.innerHTML = `
+          <div class="text-center py-6">
+            <div class="w-16 h-16 rounded-2xl bg-goldLight/70 text-burgundy font-serifTitle text-3xl font-bold flex items-center justify-center mx-auto mb-3">
+              ${quizScore}/${quizQuestions.length}
+            </div>
+            <h3 class="font-serifTitle text-2xl font-bold text-ink">Тест завершён!</h3>
+            <p class="text-sm text-inkMuted mt-1">
+              Вы верно перевели ${quizScore} из ${quizQuestions.length} строк фрагмента «${SECTIONS[currentSectionIndex].shortTitle}».
+            </p>
+            <div class="mt-6 flex justify-center gap-3">
+              <button onclick="openQuizModal()" class="px-4 py-2 rounded-xl bg-paper border border-borderWarm text-sm font-medium text-ink hover:bg-paperDark transition">
+                Пройти ещё раз
+              </button>
+              <button onclick="closeQuizModal()" class="px-4 py-2 rounded-xl bg-burgundy text-white text-sm font-medium hover:bg-burgundyHover transition">
+                Вернуться к чтению
+              </button>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      const q = quizQuestions[quizIndex];
+      progress.textContent = `Вопрос ${quizIndex + 1} из ${quizQuestions.length}`;
+
+      body.innerHTML = `
+        <p class="text-xs text-inkMuted mb-1">Выберите точный английский перевод строки:</p>
+        <blockquote class="font-serifPoem text-xl sm:text-2xl text-ink bg-paper p-4 rounded-xl border border-borderWarm mb-5">
+          «${q.ru}»
+        </blockquote>
+        <div class="space-y-2.5" id="quiz-options">
+          ${q.options.map((opt, i) => `
+            <button onclick="handleQuizAnswer(this, ${i})"
+              class="w-full text-left p-3.5 rounded-xl border border-borderWarm bg-paperCard hover:bg-paperDark text-sm font-medium text-ink transition">
+              ${opt}
+            </button>
+          `).join('')}
+        </div>
+        <div class="mt-5 flex justify-end">
+          <button id="quiz-next-btn" onclick="nextQuizQuestion()" class="hidden px-4 py-2 rounded-xl bg-burgundy text-white text-sm font-medium hover:bg-burgundyHover transition">
+            Далее →
+          </button>
+        </div>
+      `;
+    }
+
+    function handleQuizAnswer(btnEl, optIdx) {
+      if (quizAnswered) return;
+      quizAnswered = true;
+      const q = quizQuestions[quizIndex];
+      const chosen = q.options[optIdx];
+      const buttons = document.querySelectorAll('#quiz-options button');
+
+      buttons.forEach((btn, idx) => {
+        btn.disabled = true;
+        if (q.options[idx] === q.correct) {
+          btn.classList.remove('bg-paperCard', 'border-borderWarm');
+          btn.classList.add('bg-emerald-50', 'border-emerald-500', 'text-emerald-900');
+        } else if (idx === optIdx) {
+          btn.classList.remove('bg-paperCard', 'border-borderWarm');
+          btn.classList.add('bg-rose-50', 'border-rose-500', 'text-rose-900');
+        }
+      });
+
+      if (chosen === q.correct) {
+        quizScore++;
+        speakText(q.correct);
+      }
+
+      document.getElementById('quiz-next-btn').classList.remove('hidden');
+    }
+
+    function nextQuizQuestion() {
+      quizIndex++;
+      renderQuizQuestion();
+    }
+
+    // =========================================================================
+    // УТИЛИТА УВЕДОМЛЕНИЙ (TOAST)
+    // =========================================================================
+    let toastTimer = null;
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = message;
+      toast.classList.remove('translate-y-20', 'opacity-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('translate-y-20', 'opacity-0');
+      }, 2600);
+    }
+  </script>
+</body>
+</html>
